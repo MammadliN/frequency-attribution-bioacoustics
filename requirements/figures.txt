@@ -1,0 +1,4 @@
+# Drawing the figures (paper/figures/make_figures.py). Other recent versions work as well.
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2

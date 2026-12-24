@@ -1,0 +1,7 @@
+model,unit,inputs,measure,statistic,arm,est,lo,hi
+birdnet,recording,transplanted (rounds 0-1),FreqRISE OLS (band H),mean over kept species,full-bm10,-0.29556570158810624,-0.31132488061251445,-0.2786625605294876
+birdnet,recording,transplanted (rounds 0-1),FreqRISE OLS (band H),tracking (species mean),full-bm10,0.03970055524077037,-0.007801740751390248,0.08634408061860473
+birdnet,recording,transplanted (rounds 0-1),direct: tp - tp without band H,mean over kept species,full-bm10,-0.0917515753386095,-0.13192374218879915,-0.053068685186874104
+birdnet,recording,transplanted (rounds 0-1),direct: tp - tp without band H,tracking (species mean),full-bm10,0.17265342911051987,0.05498473112019001,0.28482132436972296
+birdnet,recording,transplanted (rounds 0-1),transplant effect: tp - clean,mean over kept species,full-bm10,-0.055534434093254925,-0.08761570191017945,-0.023727532268094625
+birdnet,recording,transplanted (rounds 0-1),transplant effect: tp - clean,tracking (species mean),full-bm10,0.12828009517981304,0.012972128966865889,0.24541583055400995

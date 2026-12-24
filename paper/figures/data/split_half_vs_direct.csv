@@ -1,0 +1,13 @@
+set,model,arm,subset,split_seed,estimate,n,pearson_r,pearson_r_lo,pearson_r_hi
+heldout,birdnet,full-bm10,all eligible,20261222,half 1 (250 masks),369,0.174173,0.0532014,0.292162
+heldout,birdnet,full-bm10,all eligible,20261222,half 2 (250 masks),369,0.160615,0.0358587,0.279731
+heldout,birdnet,full-bm10,all eligible,all 500,500 masks (stored F),369,0.177556,0.0518469,0.294612
+heldout,perch2n,full-bm10,all eligible,20261222,half 1 (250 masks),369,0.685021,0.607706,0.745248
+heldout,perch2n,full-bm10,all eligible,20261222,half 2 (250 masks),369,0.709411,0.638859,0.76503
+heldout,perch2n,full-bm10,all eligible,all 500,500 masks (stored F),369,0.7139,0.645305,0.767068
+heldout,perch_ft_partial,full-bm10,all eligible,20261222,half 1 (250 masks),369,0.709805,0.636622,0.773602
+heldout,perch_ft_partial,full-bm10,all eligible,20261222,half 2 (250 masks),369,0.73899,0.682658,0.789319
+heldout,perch_ft_partial,full-bm10,all eligible,all 500,500 masks (stored F),369,0.734332,0.674388,0.787819
+heldout,perch_ft_full,full-bm10,all eligible,20261222,half 1 (250 masks),369,0.421085,0.326054,0.520467
+heldout,perch_ft_full,full-bm10,all eligible,20261222,half 2 (250 masks),369,0.403175,0.289529,0.506741
+heldout,perch_ft_full,full-bm10,all eligible,all 500,500 masks (stored F),369,0.446098,0.344913,0.546356

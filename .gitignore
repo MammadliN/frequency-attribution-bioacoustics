@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# local data, runs and outputs (never commit audio, embeddings, scores or model weights)
+_local_data/
+_local_runs/
+runs/
+outputs/
+/figures/
+figures_out/
+*.wav
+*.flac
+*.mp3
+*.npz
+*.npy
+*.h5
+*.tflite
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+split_state/
+
+# derived from the names of the recordists, available on request
+recordist_groups.csv
+
+# secrets and machine-specific settings
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+.netrc
+environment.sh
+configs/environment.local.sh
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

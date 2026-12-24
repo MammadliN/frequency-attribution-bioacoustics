@@ -1,0 +1,60 @@
+# Root directories per profile. Code never hard-codes a path; everything comes from here.
+# Every value below is a placeholder (/path/to/..., C:/path/to/...): point it to your storage, or override it.
+#
+# Profiles:   pegasus = the Slurm cluster, toaster = the GPU server without a scheduler, local = unit tests.
+# Selection:  PAMWSL_PROFILE=pegasus|toaster|local, or PAMWSL_HOST_KIND=slurm|gpu_server|local
+#             (see pamwsl/paths.py default_profile for the automatic choice when neither is set).
+# Override:   any key with an environment variable PAMWSL_<KEY_IN_UPPER_CASE>,
+#             e.g. PAMWSL_RUNS_ROOT=/path/to/runs_test
+# ${key} references are resolved after the overrides, so overriding data_root moves every
+# derived data path with it.
+
+profiles:
+  pegasus: &pegasus
+    # (the anchor only lets the toaster profile inherit these keys; it changes no pegasus value)
+    code_root: /path/to/code
+    data_root: /path/to/data
+    runs_root: /path/to/runs
+    datasets_root: /path/to/datasets          # raw datasets, read-only
+
+    # Recording metadata and AnuraSet label table (written by slurm/setup_data.sh; read-only afterwards).
+    ref_import: ${data_root}/ref_import
+    fnjv578_metadata: ${ref_import}/meta/fnjv578_metadata_filtered_filled.csv
+    fnjv458_metadata: ${ref_import}/meta/fnjv458_metadata_filtered_filled.csv
+    labels_all: ${ref_import}/meta/all_labels_combined_converted.csv
+
+    # Encoders: BirdNET V2.4 FP32 TFLite and the Perch 2.0 SavedModel (Kaggle
+    # google/bird-vocalization-classifier/tensorFlow2/perch_v2/2); sha256 checked by the drivers.
+    birdnet_model: ${data_root}/models/birdnet_v24/BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite
+    perch2_model: ${data_root}/models/perch_v2_2
+
+    # Official Perch 2.0 Flax code (google-research/perch) and the exported encoder weights:
+    # <perch_flax_root>/google_perch_official_268825b95907/ = checkout of that repository at commit 268825b95907,
+    # <perch_flax_root>/perch2_official_encoder_weights.npz = output of experiments/prepare/export_perch_encoder.py
+    perch_flax_root: ${data_root}/models/perch_flax
+
+    # Raw audio (read-only).
+    fnjv_578_audio: ${datasets_root}/FNJV/578
+    fnjv_458_audio: ${datasets_root}/FNJV/458
+    anuraset_dataset_root: ${datasets_root}/AnuraSet
+    anuraset_raw: ${anuraset_dataset_root}/raw_data
+    # AnuraSet 3 s snippets (<site>/<fname>_<min_t>_<max_t>.wav) and their metadata (fname, min_t, max_t, site, subset).
+    anuraset_snippets: ${anuraset_dataset_root}/anuraset/audio
+    anuraset_snippet_metadata: ${anuraset_dataset_root}/anuraset/metadata.csv
+
+  # GPU server (no Slurm; launcher toaster/run_toaster.sh). Inherits every pegasus key; ${...}-derived keys follow
+  # the roots below.
+  toaster:
+    <<: *pegasus
+    code_root: /path/to/gpu_server/code
+    data_root: /path/to/gpu_server/data       # models, caches, ref_import
+    runs_root: /path/to/gpu_server/runs
+    datasets_root: /path/to/gpu_server/datasets   # read-only copies of the raw datasets (sha256-checked)
+
+  # Single machine: unit tests and CSV-level data checks.
+  local:
+    <<: *pegasus
+    code_root: C:/path/to/repo
+    data_root: C:/path/to/repo/_local_data
+    runs_root: C:/path/to/repo/_local_runs
+    datasets_root: C:/path/to/datasets

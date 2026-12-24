@@ -1,0 +1,2 @@
+# LF line endings everywhere, so that the checksums in audit/DEPLOY_LIST.sha256 hold on every system
+* text=auto eol=lf

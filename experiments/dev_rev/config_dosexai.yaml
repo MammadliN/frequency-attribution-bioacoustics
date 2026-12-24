@@ -1,0 +1,173 @@
+# Dose-response of graded band attenuation, finite-difference band-gain gradients for BirdNET, and
+# frequency-domain Blur IG.
+#
+# Every value that can change a result is set in this file. A-dev only (A-rep and the AnuraSet test
+# split are key-guarded only, never read; the 437 target-free recordings are not used).
+#
+# The blocks shared with config_freqxai.yaml (recordings, bands, groups, grad baselines, statistics) carry the SAME
+# values, so freq_xai.Ctx builds the identical subset and band layout (checked against the freq_xai pre.json).
+experiment: dev_rev
+out_dir: dose_xai                     # outputs <runs_root>/dev_rev/dose_xai/<model>/
+species_set: anura15
+devu_config: experiments/dev_used/config.yaml
+arep_expected_n: 409                  # held-out keys of audit.splits minus test keys
+
+# Platform split: BirdNET on Slurm-cluster CPU nodes, frozen Perch and the Perch FT models on Slurm-cluster A100
+# GPUs, CNN on the GPU server. Every input is the freq_xai / ft output of the same machine.
+# ---- recordings (= config_freqxai.yaml) ------------------------------------------------------------------------
+n_recordings: 100
+subset_seed: 20261121
+conditions: [clean, cue]
+pc_level_db: -20
+min_pos: 5
+ref_pre:                              # the subset and edges must equal these freq_xai PRE files (null: not checked)
+  pegasus:
+    birdnet: ${audit_root}/dev_rev/freq_xai/birdnet/pre.json
+    perch2n: ${audit_root}/dev_rev/freq_xai/perch2n/pre.json
+    perch_ft_partial: ${audit_root}/dev_rev/freq_xai/perch_ft_partial/pre.json
+    perch_ft_full: ${audit_root}/dev_rev/freq_xai/perch_ft_full/pre.json
+  toaster:
+    cnn_scratch: ${audit_root}/dev_rev/freq_xai/cnn_scratch/pre.json
+
+# ---- bands (= config_freqxai.yaml) + one control group 9-10 kHz ------------------------------------------------
+bands:
+  width_hz: 500
+  common_top_hz: 15500
+  K: 32
+  must_edges_hz: [10000, 11500, 14500]
+  ramp_hz: 100
+groups_hz:
+  H: [10000, null]
+  plant: [11500, 14500]
+  b10_11: [10000, 11000]
+  b9_10: [9000, 10000]                # control band below H (both arms saw it in training)
+  low0_7: [0, 7000]
+
+# ---- dose-response ---------------------------------------------------------------------------------------------
+dose:
+  groups: [H, b10_11, plant, b9_10]   # whole H, 10-11 kHz, the cue band 11.5-14.5 kHz, 9-10 kHz control
+  levels_db: [0, -3, -6, -10, -20, -30, -40, "-inf"]   # gain 10^(dB/20) on the group's bands; -inf = zeroed
+  fills: [fill_pr, fill_noise]        # = birdnet_sign_check fill test (same operators and seed tags)
+  fill_seed_names: {H: no_H, b10_11: no_b10_11, plant: no_plant, b9_10: no_b9_10}
+  shap5_edges_hz: [0, 2000, 4000, 7000, 10000]          # = dev_band config edges (B1..B4, H)
+  shap5_models: [perch_ft_partial, perch_ft_full, cnn_scratch]   # frozen encoders: done in dev_band
+
+# ---- frozen encoders + the stored U1 heads of freq_xai (read only; sha256 checked) ------------------------------
+frozen:
+  heads:
+    pegasus:                          # head files of freq_xai.py PRE (sha256 of our run; use those of yours,
+      birdnet:                        #       null = PRE refuses)
+        npz: ${audit_root}/dev_rev/freq_xai/birdnet/heads.npz
+        json: ${audit_root}/dev_rev/freq_xai/birdnet/heads.json
+        npz_sha256: bc2e1daca51d26b6e84b435d27fbb3969fff9835f391d009af071a59b8590c66   # 120 heads, 10 seeds
+        json_sha256: d4c770ee29ffb013ea6d6bf172474e073d5b9a719ee1c6264d73766f2d724023
+      perch2n:
+        npz: ${audit_root}/dev_rev/freq_xai/perch2n/heads.npz
+        json: ${audit_root}/dev_rev/freq_xai/perch2n/heads.json
+        npz_sha256: 02b72aeee7995744901bd00a065255595984c53eba8361d4f2328bb0c11f765a
+        json_sha256: fa9b306cf8c1d04cb6bb4164f5c02e0993f62fbfcf589c001cd0b67f97dfbe8e
+  # no extra_heads block: frozen Perch runs on the Slurm cluster (A100) with the main heads themselves.
+  ref_scores:                         # freq_xai reference (all-ones mask) logits of the same heads, for parity
+    pegasus:                          # outputs of freq_xai.py SCORE (same machine type)
+      birdnet:
+        clean: ${audit_root}/dev_rev/freq_xai/birdnet/scores/clean.npz
+        cue: ${audit_root}/dev_rev/freq_xai/birdnet/scores/cue.npz
+      perch2n:
+        clean: ${audit_root}/dev_rev/freq_xai/perch2n/scores/clean.npz
+        cue: ${audit_root}/dev_rev/freq_xai/perch2n/scores/cue.npz
+  parity: {max_abs_bag_logit: 0.01}   # platform-parity criterion of the fine-tuning replication
+  workers: {birdnet: 16, perch2n: 1}
+  keep_window_embeddings: {birdnet: false, perch2n: true}
+  arms: [full, bm10, plant_m20]
+  losses: [bce, asl]
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]  # 10 seeds
+  checkpoints: [best_micro, last]
+
+# ---- fine-tuned / CNN checkpoints (Perch FT on the Slurm cluster, CNN on the GPU server; each read on its own machine)
+ft_roots:
+  pegasus: ${audit_root}
+  toaster: ${audit_root}
+fn_models:
+  perch_ft_partial:
+    ckpt: "{ft_root}/ft/perch_partial/models/{arm}__bce__s{seed}/{ck}"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    checkpoints: [best_micro, last]
+    grad_seeds: [0]                   # Blur IG / FD gradients: seed 0, best_micro (= freq_xai grad_seeds)
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    dose_unit: window1                # = freq_xai rise_unit
+    spec_rows: {n_mels: 128, f_min: 60, f_max: 16000, row_axis: -1}
+    batch: 64
+    grad_backend: auto
+  perch_ft_full:
+    ckpt: "{ft_root}/ft/perch_full/models/{arm}__bce__s{seed}/{ck}"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    checkpoints: [best_micro, last]
+    grad_seeds: [0]
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    dose_unit: window1
+    spec_rows: {n_mels: 128, f_min: 60, f_max: 16000, row_axis: -1}
+    batch: 64
+    grad_backend: auto
+  cnn_scratch:
+    ckpt: "{ft_root}/ft/cnn/models/{arm}__bce__s{seed}/{ck}"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # = freq_xai CNN seeds (0-9)
+    checkpoints: [best_micro, last]
+    grad_seeds: [0, 1, 2, 3, 4]       # = freq_xai CNN grad_seeds
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    dose_unit: recording              # = freq_xai rise_unit
+    spec_rows: {n_mels: 128, f_min: 20, f_max: 16000, row_axis: -2}
+    batch: 128
+    grad_backend: auto
+
+# ---- gradient methods (= config_freqxai.yaml grad) ----------------------------------------------------------
+grad:
+  baselines:
+    silence:  {quadrature: geometric_trapezoid, nodes: 32, t_min: 1.0e-6}
+    pr_h:     {quadrature: uniform_midpoint,    nodes: 16}
+  pr_seed_tag: freqxai_pr
+  completeness_floor: 1.0e-3
+
+# ---- finite differences ------------------------------------------------------------------------------------------
+fd:
+  h_rel: 0.02                         # IG / G x I nodes on alpha = t * 1: central step h = 0.02 t per band gain
+  blur_h: 0.5                         # Blur IG segments: alpha_k = 1/2 +- 1/2 (difference across the segment)
+  batch: 65
+  val_recordings: 10                  # FDVAL: the first 10 subset recordings, both conditions
+  val_criterion:                      # every gated band of every method must pass
+    corr_min: 0.99                    # Pearson r of FD vs autograd over (units x heads x species), per band
+    nmax_err_max: 0.05                # max |FD - AD| / max |AD| per band
+    gate_size_rel: 0.01               # a band is gated if its max |AD| >= 1 % of the largest band's
+  validation_file:                    # FDGRAD refuses to run unless this file says passed: true
+    # GPU run (the CPU route is too slow)
+    # FDVAL of frozen Perch on the Slurm cluster (A100); the GPU server reads its sha256-checked copy in inputs/
+    pegasus: ${audit_root}/dev_rev/dose_xai/perch2n/fdval_gpu/fd_agreement.json
+    toaster: ${audit_root}/inputs/dose_xai/perch2n/fdval_gpu/fd_agreement.json
+
+# ---- Blur IG ---------------------------------------------------------------------------------------------------
+blur:
+  wave:                               # waveform models: STFT magnitude blurred across frequency, phase kept
+    sigma_max_hz: 2000
+    segments: 32                      # sigma uniform from 2000 Hz to 0 (33 nodes), gradient at segment midpoints
+    nperseg: {"32000": 1024, "48000": 1536}   # 31.25 Hz bins at both rates
+    overlap: 0.75
+  spec:                               # spectrogram models: log-mel blurred along the mel axis
+    sigma_max_rows: 8                 # ~2 kHz at 10 kHz for 128 HTK mels up to 16 kHz (~256 Hz per row there)
+    segments: 32
+
+# ---- statistics (= config_freqxai.yaml) ----------------------------------------------------------------------
+bootstrap: 1000
+boot_seed: 20261121
+pc_arm: plant_m20
+pairs: [[full, bm10], [plant_m20, bm10], [full, plant_m20]]

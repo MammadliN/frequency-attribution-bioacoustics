@@ -1,0 +1,5 @@
+set,model,arm,subset,split_seed,n,pearson_r,pearson_r_lo,pearson_r_hi
+heldout,birdnet,full-bm10,all eligible,20261222,369,0.868185,0.833374,0.896759
+heldout,perch2n,full-bm10,all eligible,20261222,369,0.918726,0.890475,0.939594
+heldout,perch_ft_partial,full-bm10,all eligible,20261222,369,0.953758,0.938745,0.965666
+heldout,perch_ft_full,full-bm10,all eligible,20261222,369,0.762883,0.693784,0.814603

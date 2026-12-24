@@ -1,0 +1,194 @@
+# Development study ("does the result depend on the frozen encoder?"). A-dev only.
+# Every choice that can change a result is set in this file.
+experiment: ft                           # <audit runs root>/ft/<family>/... (audit/roots.py)
+seed_base: 20261121                      # fixed seed; every derived seed = f(seed_base, ...)
+fnjv_rounds: 8                           # FT/CNN read-out on all 8 FNJV donor rounds 0-7 of
+                                         # dev_band / dev_band_confirm
+species_set: anura15
+devu_config: experiments/dev_used/config.yaml          # arms, planted species, eval (min_pos 5, bootstrap seed)
+band_config: experiments/dev_band/config.yaml         # A-dev variants (edges, control bands, donor rounds)
+confirm_config: experiments/dev_band/confirm_config.yaml   # held-out transplant check (437 no-target recordings)
+
+arms: [full, bm10, plant_m20]            # FNJV training audio; plant_m20 = bm10 + cue -20 dB on planted species
+loss: bce                                # one loss (U1 primary); ASL is not implemented for the fine-tuned models
+checkpoints: [best_micro, last]          # best_micro = A-dev bag micro-F1, strict >, earliest epoch (U1 rule)
+
+# ---- model families --------------------------------------------------------------------------------------
+# Every family: native 5-s windows at 32 kHz (pamwsl.perch.native_perch_batch, short rule "tile"), recording =
+# bag, recording-level FNJV labels, instance logits -> lin pooling -> bag logit (= pamwsl LinearMIL), BCE.
+families:
+  perch_partial:                         # Perch 2.0 Flax reconstruction (native_input), last 2 MBConv blocks + Head_0
+    engine: perch                        #   conv (29 tensors, the native_input A2 "partial" definition) + linear head
+    mode: partial
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env: anat_jax
+  perch_full:                            # all 338 encoder tensors + linear head
+    engine: perch
+    mode: full
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env: anat_jax
+  cnn:                                   # EfficientNet-B0 from scratch, native_input/anat_cnn.py front end and backbone
+    engine: cnn                          #   (log-mel 128 bands 20-16000 Hz, n_fft 1024, hop 320, power 2,
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+                                         #   log(clamp 1e-6)/10, bilinear 224 x 448, 3 channels) + linear head
+    env: x2_torch
+
+# ---- training recipe -------------------------------------------------------------------------------------
+# Perch: native_input's Perch fine-tuning recipe (anat_ft.RECIPE / anat_ft_perch): AdamW eps 1e-7, weight decay
+# 0.01 on all trainable tensors, head LR 1e-3, encoder LR 1e-4, global clip 1, epoch cosine factor over
+# max_epochs scaling the whole update, <= 100 epochs, patience 10, no augmentation, BatchNorm statistics fixed.
+# Differences required by FNJV-only MIL training: selection / stopping on A-dev bag F1 (U1 rule) instead of the
+# AnuraSet validation macro-F1; a batch = 4 recordings x <= 8 native windows (32 windows, native_input's batch size).
+# CNN: same optimiser and schedule with LR 1e-3 for every weight (from scratch), and U1's longer stopping
+# rule (min 30 epochs, patience 20) because a network trained from scratch converges more slowly.
+recipe:
+  perch:
+    max_epochs: 100
+    min_epochs: 0
+    patience: 10
+    head_lr: 1.0e-3
+    encoder_lr: 1.0e-4
+    weight_decay: 0.01
+    adam_eps: 1.0e-7
+    grad_clip: 1.0
+    bags_per_batch: 4
+    windows_per_bag: 8
+    score_batch: 64
+    snapshot_every: 3                    # weight snapshots every 3 epochs (epoch curves)
+  cnn:
+    max_epochs: 100
+    min_epochs: 30
+    patience: 20
+    head_lr: 1.0e-3
+    encoder_lr: 1.0e-3
+    weight_decay: 0.01
+    adam_eps: 1.0e-8
+    grad_clip: 1.0
+    bags_per_batch: 4
+    windows_per_bag: 8
+    score_batch: 128
+    snapshot_every: 7                    # weight snapshots every 7 epochs (epoch curves)
+# Early stopping counter (both): reset when A-dev bag micro-F1 OR macro-F1 improves (pamwsl.train rule); stop
+# when epoch >= min_epochs and no improvement for `patience` epochs. Threshold 0.5.
+
+# ---- variants scored (subset of the dev_band A-dev variants; names as in dev_band plan.json) ------------------
+# 41 variants = the 7 deletion / cue variants + the FNJV and planted-prepared transplants of all 8 rounds
+# (fnjv_rounds above; ft_common.load_band_plan checks the list against the plan) + the field round 0.
+adev_variants:
+  - clean_shap_31            # original (all five bands kept) = tracking / deletion baseline
+  - cue_shap_31              # A-dev + planted cue -20 dB (= val_plant_m20): cue-injection test
+  - clean_shap_15            # H zeroed
+  - cue_shap_15              # H zeroed, with cue (deletion positive control)
+  - clean_road_H
+  - cue_road_H
+  - clean_ttbm10
+  - clean_tp_fnjv_r0
+  - clean_tp_pr_fnjv_r0
+  - clean_tp_fnjv_r1
+  - clean_tp_pr_fnjv_r1
+  - clean_tp_fnjv_r2
+  - clean_tp_pr_fnjv_r2
+  - clean_tp_fnjv_r3
+  - clean_tp_pr_fnjv_r3
+  - clean_tp_fnjv_r4
+  - clean_tp_pr_fnjv_r4
+  - clean_tp_fnjv_r5
+  - clean_tp_pr_fnjv_r5
+  - clean_tp_fnjv_r6
+  - clean_tp_pr_fnjv_r6
+  - clean_tp_fnjv_r7
+  - clean_tp_pr_fnjv_r7
+  - clean_tp_fnjvplant_r0
+  - clean_tp_pr_fnjvplant_r0
+  - clean_tp_fnjvplant_r1
+  - clean_tp_pr_fnjvplant_r1
+  - clean_tp_fnjvplant_r2
+  - clean_tp_pr_fnjvplant_r2
+  - clean_tp_fnjvplant_r3
+  - clean_tp_pr_fnjvplant_r3
+  - clean_tp_fnjvplant_r4
+  - clean_tp_pr_fnjvplant_r4
+  - clean_tp_fnjvplant_r5
+  - clean_tp_pr_fnjvplant_r5
+  - clean_tp_fnjvplant_r6
+  - clean_tp_pr_fnjvplant_r6
+  - clean_tp_fnjvplant_r7
+  - clean_tp_pr_fnjvplant_r7
+  - clean_tp_field_r0
+  - clean_tp_pr_field_r0
+heldout_variants: all        # the 33 variants of confirm_transplant.variants with 8 rounds
+
+# ---- parity checks ----------------------------------------------------------------------------------------
+parity:
+  n_keys: 8                  # per (variant | FNJV arm) checked against the stored frozen-study embeddings
+  flax_cos_median_min: 0.99  # Flax reconstruction vs SavedModel embeddings (native_input rule)
+  savedmodel_cos_min_min: 0.9999
+
+# ---- reference inputs of the frozen study (read only) ------------------------------------------------------
+# band:    dev_band perch2n run (plan.json, donors.csv, emb/ for parity, scores/ for the paired frozen comparison)
+# band_species_from: root holding <encoder>/analysis/{posthoc/tracking_minus_bm10.csv, deletion.csv}
+# confirm: dev_band_confirm perch2n run (plan.json, donors.csv, recipients.csv, emb/, scores/)
+# u_run:   U1n run (eval/val_truth.npz, eval/boot_idx.npy = the U1 resamples, B = 1000, seed 20261113)
+# u_cache: U1n embedding caches (full, bm10, plant_m20) for the FNJV / A-dev audio parity
+# The Slurm cluster (profile pegasus) reads the audit roots in place (Perch families, A100); the GPU server (profile
+# toaster, CNN family) reads sha256-checked
+# copies of exactly these files under inputs/ of its audit root.
+refs:
+  pegasus:
+    band: ${audit_root}/dev_band/perch2n
+    band_species_from: ${audit_root}/dev_band
+    confirm: ${audit_root}/dev_band_confirm/perch2n
+    u_run: ${audit_root}/dev_used/full/perch2n
+    u_cache: ${data_root}/cache/audit_used/full/perch2n
+  toaster:
+    band: ${audit_root}/inputs/dev_band/perch2n
+    band_species_from: ${audit_root}/inputs/dev_band
+    confirm: ${audit_root}/inputs/dev_band_confirm/perch2n
+    u_run: ${audit_root}/inputs/dev_used/full/perch2n
+    u_cache: ${audit_root}/inputs/audit_used_cache/perch2n
+
+# arep = held-out keys of audit.splits minus test keys (A-rep 190 + 1 unused + 218 target-free test)
+expected_counts: {train: 732, adev: 446, arep: 409, heldout: 437}
+
+smoke:                       # --smoke: own root <runs>/dev_rev_ft_smoke, never mixed with the full run
+  fnjv_per_species: 2
+  n_adev: 16
+  n_heldout: 8
+  max_epochs: 2
+  seeds: [0]
+  bootstrap: 20
+
+# ---- ft_atest.py -------------------------------------------------------------------------------------------------
+# config_ft_atest.yaml = config_ft.yaml, byte for byte above this block, plus the `atest` block below
+# (ft_atest.py asserts that the parsed configs are equal outside this key).
+atest:
+  families: [perch_partial, perch_full, cnn]
+  frozen:                                  # frozen Perch 2.0 linear heads: main heads of refs.<host>.u_run,
+    name: frozen                           # scored by frozen_toaster_ft.py FROZENREF (<model> of the seed generator)
+    arms: [full, bm10, plant_m20]
+    losses: [bce]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  reference_ck_frozen: best_micro          # FT - frozen contrasts use the frozen best_micro heads (as on A-dev)
+  bootstrap: 2000                          # B = 2000, default_rng(20261121) over sorted keys
+  boot_seed: 20261121                      # (--adev-keys subset)
+  seed_boot_seed: 20261121-atest           # seed resamples: default_rng(band_ops.seed_of(this, "seeds", model))
+  min_donor_pairs: 20                      # pairs with a recipient lacking s (the rule of the paper)
+  # fixed lists: null = the lists of the dev_band perch2n A-dev read-out
+  # (refs.<host>.band_species_from), cross-checked with every <F>/<species_fixed_from> report present
+  species_fixed_from: report_frozen_toaster/tracking_ratio_vs_frozen.csv   # relative to <audit root>/ft/<family>/
+  species_fixed: null
+  planted_fixed: null
+  adev_parity:                             # --adev-keys all: the A-dev read-out this path must reproduce
+    bootstrap: 1000                        # (frozen_toaster_ft.py COMPARE, ft_common ANALYZE)
+    boot_seed: 20261118
+    tol: 1.0e-9
+    vars_keys: 24                          # A-dev recordings whose core-variant waveforms are rebuilt and compared
+  adev_mode:                               # transplant read-out on the dose-XAI A-dev recordings
+    out: adev_table8                       # <audit root>/ft/adev_table8/<subset|all>/
+    n_recordings: 100                      # = config_dosexai.yaml / config_freqxai.yaml (checked)
+    subset_seed: 20261121
+    subset_same_as: [experiments/dev_rev/config_dosexai.yaml, experiments/dev_rev/config_freqxai.yaml]
+    ref_pre_config: experiments/dev_rev/config_dosexai.yaml   # its ref_pre.<host> pre.json keys must equal the subset
+    host_families:                         # host of every family (Perch families: Slurm cluster, A100; CNN: GPU server)
+      pegasus: [perch_partial, perch_full]
+      toaster: [cnn]

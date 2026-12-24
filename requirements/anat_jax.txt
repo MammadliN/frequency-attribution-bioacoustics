@@ -1,0 +1,20 @@
+# native_input Perch 2.0 fine-tuning (official google-research/perch Flax code @268825b95907).
+# Versions of the verified reference JAX env (jax 0.6.2 / flax 0.10.7 / optax 0.2.5, numpy 2.0.2,
+# TF 2.20 for chirp imports), Python 3.12 of the NGC 25.06 container.
+jax[cuda12]==0.6.2
+flax==0.10.7
+optax==0.2.5
+numpy==2.0.2
+scipy==1.15.3
+aqtp==0.5.0
+tensorflow==2.20.0
+librosa==0.11.0
+soundfile==0.13.1
+etils==1.14.0
+pandas==2.2.3
+scikit-learn==1.6.1
+# slurm/env_build.sh imports torch, torchaudio and yaml in every env: CPU-only wheels (no CUDA libs next to JAX's)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.7.1+cpu
+torchaudio==2.7.1+cpu
+PyYAML==6.0.3

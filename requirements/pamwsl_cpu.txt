@@ -1,0 +1,15 @@
+# pamwsl CPU environment for Python 3.12 (container nvcr.io_nvidia_pytorch_25.06-py3).
+# Pinned to the versions of the local reference env (Python 3.11) wherever a cp312 Linux
+# wheel exists, so that numerics stay as close to the reference as possible. The full resolved set is
+# written by slurm/env_build.sh to <envs>/pamwsl_cpu.resolved.txt.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+numpy==2.0.1
+scipy==1.16.0
+pandas==2.3.3
+scikit-learn==1.8.0
+soundfile==0.13.1
+# TensorFlow only for tf.lite.Interpreter (BirdNET V2.4 FP32 TFLite), (no tflite_runtime).
+tensorflow==2.20.0
+PyYAML==6.0.3

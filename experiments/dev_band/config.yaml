@@ -1,0 +1,26 @@
+# Band-use XAI check. A-dev only (never A-rep, never the AnuraSet test split).
+# Every setting of the band-use check is set here.
+experiment: dev_band
+species_set: anura15
+devu_config: experiments/dev_used/config.yaml
+u_runs:                                   # frozen U runs (heads + A-dev truth), read only
+  birdnet: ${audit_root}/dev_used/full/birdnet
+  perch2n: ${audit_root}/dev_used/full/perch2n
+arms: [full, bm10, "null", plant_m10, plant_m20, plant_m30]
+losses: [bce, asl]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]  # 10 seeds
+checkpoints: [best_micro, last]
+random_heads_from: [full, plant_m20]      # model-randomisation sanity: bce / best_micro, the seeds above
+edges_hz: [0, 2000, 4000, 7000, 10000]    # Shapley bands B1..B4 and H = 10 kHz .. Nyquist
+ctrl_bands_hz: {c8: [8000, 9025], c5: [5000, 6025], c2: [2000, 3025]}   # width 1.025 kHz = occupied part of H in AnuraSet
+pc_level_db: -20                          # planted cue added to A-dev for the positive control (= val_plant_m20)
+pc_heads: plant_m20
+donor_seed: 20261118
+fnjv_rounds: 8                            # 8 donor rounds
+field_rounds: 1
+bootstrap: 1000
+boot_seed: 20261118
+min_pos: 5
+min_donor_pairs: 20
+tcav_random: 200
+ig: {steps: 8, windows_per_recording: 1}

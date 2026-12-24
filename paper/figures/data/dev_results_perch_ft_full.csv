@@ -1,0 +1,7 @@
+model,unit,inputs,measure,statistic,arm,est,lo,hi
+perch_ft_full,window1,transplanted (rounds 0-1),FreqRISE OLS (band H),mean over kept species,full-bm10,-0.39490288264142087,-0.43762498700421837,-0.3482362074480987
+perch_ft_full,window1,transplanted (rounds 0-1),FreqRISE OLS (band H),tracking (species mean),full-bm10,0.08735940167239069,0.028406684437068515,0.1584051736669539
+perch_ft_full,window1,transplanted (rounds 0-1),direct: tp - tp without band H,mean over kept species,full-bm10,-0.5287195551426017,-0.6036916648382937,-0.456720471866138
+perch_ft_full,window1,transplanted (rounds 0-1),direct: tp - tp without band H,tracking (species mean),full-bm10,0.044520241538488436,-0.03306766565852553,0.13309040175265105
+perch_ft_full,window1,transplanted (rounds 0-1),transplant effect: tp - clean,mean over kept species,full-bm10,-0.3186599939145547,-0.39560726349142245,-0.2387139485428309
+perch_ft_full,window1,transplanted (rounds 0-1),transplant effect: tp - clean,tracking (species mean),full-bm10,0.07006902065636912,-0.004676500109597331,0.15572220651493354

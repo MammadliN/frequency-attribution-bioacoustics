@@ -1,0 +1,13 @@
+set,model,arm,rule_min_matched_units,F_minus_A,F_minus_A_lo,F_minus_A_hi
+heldout,birdnet,full,20,-0.0758694,-0.194901,0.0480138
+heldout,birdnet,bm10,20,0.0046427,-0.117857,0.121821
+heldout,birdnet,full-bm10,20,-0.0805121,-0.166713,0.00336285
+heldout,perch2n,full,20,0.0786121,0.0129569,0.143305
+heldout,perch2n,bm10,20,0.0675614,-0.00149803,0.141161
+heldout,perch2n,full-bm10,20,0.0110507,-0.034808,0.0526276
+heldout,perch_ft_partial,full,20,0.0790477,-0.00803511,0.168999
+heldout,perch_ft_partial,bm10,20,0.068953,-0.0106043,0.150017
+heldout,perch_ft_partial,full-bm10,20,0.0100947,-0.0220671,0.0407951
+heldout,perch_ft_full,full,20,0.0571362,-0.0314741,0.142448
+heldout,perch_ft_full,bm10,20,0.0668265,-0.0170881,0.145408
+heldout,perch_ft_full,full-bm10,20,-0.0096903,-0.0516859,0.0293444

@@ -1,0 +1,119 @@
+# Linear classifiers on frozen embeddings (main development run, U1). Every setting that can change a
+# result is set here.
+experiment: dev_used
+species_set: anura15
+
+# Encoder blocks (the driver takes --encoder birdnet | perch2n).
+encoders:
+  birdnet:
+    dim: 1024
+    sample_rate: 48000
+    model_key: birdnet_model
+    model_sha256: 55f3e4055b1a13bfa9a2452731d0d34f6a02d6b775a334362665892794165e4c
+    num_threads: 1
+    max_batch: 64
+    bl22_via_sr: 22000         # `bl22`: native -> 22.0 kHz -> 48 kHz (pamwsl default resampler)
+    extract_workers: 24
+  # Perch 2.0 with its native input: 5 s windows cut from the raw recordings, no zero padding (encoder name perch2n).
+  # `native_fn` = "module:function" of the window path: fn(embedder, mono[1, n] float32 at 32 kHz, sr) ->
+  # (emb [W, 1536], starts_s [W], ends_s [W]).
+  perch2n:
+    dim: 1536
+    sample_rate: 32000
+    model_key: perch2_model
+    model_sha256: 0b8c963ac28f961ec111acb628e0ed5b0a768b3c80b3b3b9c20f2f715139168a
+    microbatch: 2
+    perch: true
+    native_windows: true
+    native_fn: "devu_native:perch_native"
+    bl22_via_sr: 22000         # `bl22`: native -> 22.0 kHz -> 32 kHz (pamwsl default resampler)
+    extract_workers: 8
+
+# New embedding caches: <data_root>/cache/<cache_folder>/<mode>/<encoder>/<cache name>/
+cache_folder: audit_used
+
+# ---- audio arms (FNJV training recordings only; target audio unchanged) ------------------------------
+# filt: native -> via_sr -> AnuraSet snippet filter (Butterworth 5, 1-10,000 Hz at 22.05 kHz, zero phase)
+#       with the same normalised coefficients -> encoder sr; cut-off = 10 kHz * via_sr / 22050.
+arms:
+  full: {kind: existing, store: full}                 # native -> encoder sr
+  bl22: {kind: existing, store: bl22}                 # native -> 22.0 kHz -> encoder sr
+  "null": {kind: filt, via_sr: 48000}                 # filter twin: cut-off 21.77 kHz, nothing visible removed
+  bm10: {kind: filt, via_sr: 22050}                   # the AnuraSet snippet chain, c* = 10 kHz
+  lp12: {kind: filt, via_sr: 26460}                   # cut-off 12 kHz
+  lp14: {kind: filt, via_sr: 30870}                   # cut-off 14 kHz
+  plant_m30: {kind: plant, base: bm10, level_db: -30}
+  plant_m20: {kind: plant, base: bm10, level_db: -20}
+  plant_m10: {kind: plant, base: bm10, level_db: -10}
+
+# ---- planted positive control ------------------------------------------------------------------------
+plant:
+  band_hz: [11500, 14500]
+  ref_band_hz: [1000, 10000]      # level_db is relative to the RMS of the base signal in this band
+  order: 8                        # Butterworth band-pass order of the noise shaping (zero phase)
+  seed: 20261113                  # noise realisation = f(seed, recording key, encoder sr)
+  levels_db: [-30, -20, -10]
+  # Planted half of the species: drawn with numpy default_rng(20261113):
+  # species sorted by number of FNJV training files (descending, ties by name), consecutive pairs,
+  # rng.integers(2) picks one of each pair; the unpaired last species (PITAZU) is planted iff a further
+  # rng.integers(2) == 1 (it was 0). run.py planted_draw re-derives this list.
+  draw_seed: 20261113
+  planted_species: [DENNAN, SCIFUS, PHYALB, PHYNAT, BOABIS, LEPPOD, SPHSUR]          # 274 FNJV files
+  # non-planted:   [DENMIN, LEPFUS, BOARAN, PHYCUV, BOAFAB, LEPLAT, SCIPER, PITAZU]    458 FNJV files
+
+# Signal-level measurement written next to every new cache (dB re ref band): the planted band and 11-16 kHz.
+measure:
+  ref_band_hz: [1000, 10000]
+  bands: {plantband: [11500, 14500], b11_16k: [11000, 16000], b10_11k: [10000, 11000]}
+
+# ---- heads: linear MIL, lin pooling, FNJV-only training -----------
+losses: [bce, asl]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # linear heads: 10 seeds
+train:
+  epochs: 50
+  lr: 3.0e-4
+  pooling: lin
+  threshold: 0.5
+  early_stopping: true
+  es_min_epochs: 30
+  es_patience: 20
+  eval_train_each_epoch: false
+  save_best_macro: false
+  save_last: true               # sensitivity: last-epoch weights (not picked at a validation peak)
+  loss_params:
+    weighted_bce: {pos_weight_clip_max: 20.0}
+    focal: {alpha: 0.25, gamma: 2.0}
+    asl: {gamma_pos: 0.0, gamma_neg: 4.0, clip: 0.05}
+checkpoints: [best_micro, last]   # best_micro = best validation bag micro-F1; primary
+
+# ---- evaluation (AnuraSet VALIDATION split only) ------------------------------------------------------
+eval:
+  min_pos: 5                    # cmAP5: species with >= 5 positive validation recordings
+  bootstrap: 1000               # resamples of validation recordings, seeds averaged inside each resample
+  bootstrap_seed: 20261113
+  references: [bm10, full]
+  threshold: 0.5
+
+checks:
+  probe_max_windows_per_recording: 10
+  probe_folds: 5
+  probe_seed: 20261113
+  probe_C: 1.0
+  displacement_arms: ["null", bm10, lp12, lp14]
+
+parallel:
+  head_workers: 28
+  eval_workers: 28
+  probe_workers: 12
+
+smoke:                          # --mode smoke: own cache and run folders, never mixed with the full run
+  fnjv_per_species: 2           # first files (metadata order) of each smoke species
+  species: [DENNAN, SCIFUS, PHYALB, DENMIN, LEPFUS, BOARAN]
+  n_val: 12
+  arms: [full, "null", bm10, plant_m10]
+  levels_db: [-10]
+  losses: [bce]
+  seeds: [0]
+  train_epochs: 2
+  bootstrap: 20
+  parity_files: 4               # `full` re-embedded with this driver vs the existing cache

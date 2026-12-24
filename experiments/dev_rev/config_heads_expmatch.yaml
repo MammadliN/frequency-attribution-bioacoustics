@@ -1,0 +1,31 @@
+# Classifiers that omit one recordist fold (heads_rev.py). Every value that can change a result is set in this file.
+#   - Training data: FNJV training files only (anura15, 732 files). Recipe, seeds, checkpoints and the selection rule are
+#     those of the main classifiers (dev_used/config.yaml): `best_micro` on A-dev bag micro-F1, `last` = final epoch.
+#   - The held-out recordings are never read; their keys come from the label CSV only to check that none is used.
+experiment: dev_rev
+species_set: anura15
+encoders: [birdnet, perch2n]
+devu_config: experiments/dev_used/config.yaml          # arms, train recipe, encoder blocks
+u_runs:                         # main runs (dev_used), read only: PRE compares stores and recipe with them
+  birdnet: ${audit_root}/dev_used/full/birdnet
+  perch2n: ${audit_root}/dev_used/full/perch2n
+# guard set = held-out keys of audit.splits minus test-split keys (A-rep 190 + 1 unused + 218 target-free test)
+arep_expected_n: 409
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]  # 10 seeds
+checkpoints: [best_micro, last]
+injections: {inj_m30: -30, inj_m20: -20, inj_m10: -10}   # caches val_plant_m30/m20/m10 (A-dev + cue), stored outputs only
+
+# 5 folds of the FNJV training files, grouped by recordist, species-stratified as far as the groups allow (greedy,
+# rev_lib.make_folds). One classifier per arm x omitted fold x seed, BCE.
+fold:
+  arms: [full, bm10]
+  k: 5
+  seed: 20261121
+  losses: [bce]
+  # groups = recordist_group_id of the group table (name variants of one person merged, joint recordings linked)
+  group_table: experiments/dev_rev/recordist_groups.csv
+  group_table_sha256: 57cbdfb22b788d7272249d4f47a49898d693918e89c399af0314e681ecae9426
+  exposure_match: {seed: 20261221}   # equal counts: training files per species = minimum over the folds
+
+parallel:
+  head_workers: 24

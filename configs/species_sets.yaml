@@ -1,0 +1,54 @@
+# Species-set registry. The species order is the canonical output-column order.
+#
+# fnjv_sources are read in the listed order; rows are concatenated and then deduplicated on
+# `dedupe_on` (NFC-normalised file name), keeping the FIRST copy (578 is listed first).
+# relabel   : catalog number ('Número de catálogo') -> code, applied BEFORE the IGNORE filter.
+# exclude   : catalog numbers dropped regardless of their code (must exist in the metadata).
+# *_key     : keys of configs/paths.yaml.
+# expected  : checked when the tables are built (any mismatch stops the job).
+
+sets:
+  anura15:
+    description: 15 species shared by FNJV 578+458 and AnuraSet
+    species: [DENMIN, BOARAN, DENNAN, LEPFUS, SCIFUS, PHYALB, PHYCUV, PHYNAT, BOAFAB, BOABIS, LEPPOD, LEPLAT, SPHSUR, SCIPER, PITAZU]
+    fnjv_sources:
+      - collection: "578"
+        metadata_key: fnjv578_metadata
+        audio_dir_key: fnjv_578_audio
+        relabel: {}
+        exclude: []
+      - collection: "458"
+        metadata_key: fnjv458_metadata
+        audio_dir_key: fnjv_458_audio
+        # Pithecopus azureus recordings (IGNORE in the metadata) -> PITAZU
+        relabel: {31136: PITAZU, 31137: PITAZU, 31138: PITAZU, 40427: PITAZU}
+        # Leptodactylus cf. podicipinus and the 5 Aves recordings are excluded
+        exclude: [31080, 2485, 2486, 2488, 2489, 39663]
+    dedupe_on: Arquivo do registro
+    anuraset_labels_key: labels_all          # all_labels_combined_converted.csv
+    validation:
+      protocol: anuraset_train_subset_split
+      test_size: 0.7
+      split_seed: 42
+    expected:
+      train_total: 732
+      train_per_species:
+        DENMIN: 299
+        BOARAN: 38
+        DENNAN: 139
+        LEPFUS: 76
+        SCIFUS: 80
+        PHYALB: 16
+        PHYCUV: 15
+        PHYNAT: 13
+        BOAFAB: 12
+        BOABIS: 10
+        LEPPOD: 9
+        LEPLAT: 8
+        SPHSUR: 7
+        SCIPER: 6
+        PITAZU: 4
+      fnjv_duplicates_removed: 18
+      anuraset_train_pool: 636
+      anuraset_test: 320
+      val: 446

@@ -1,0 +1,53 @@
+# Validate with `cffconvert --validate`.
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper."
+title: "Code for: What Does a Frequency Attribution Explain? Matching Explanations to Interventions in Bioacoustics"
+type: software
+license: MIT
+version: "1.0.0"
+authors:
+  - family-names: "Mammadli"
+    given-names: "Novruz"
+    affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+    orcid: "https://orcid.org/0000-0003-2886-0080"
+  - family-names: "Gouvêa"
+    given-names: "Thiago S."
+    affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+    orcid: "https://orcid.org/0000-0002-0727-5838"
+  - family-names: "Sonntag"
+    given-names: "Daniel"
+    affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+    orcid: "https://orcid.org/0000-0002-8857-8709"
+keywords:
+  - bioacoustics
+  - passive acoustic monitoring
+  - explainable AI
+  - frequency attribution
+  - BirdNET
+  - Perch
+preferred-citation:
+  type: article
+  title: "What Does a Frequency Attribution Explain? Matching Explanations to Interventions in Bioacoustics"
+  authors:
+    - family-names: "Mammadli"
+      given-names: "Novruz"
+      affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+      orcid: "https://orcid.org/0000-0003-2886-0080"
+    - family-names: "Gouvêa"
+      given-names: "Thiago S."
+      affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+      orcid: "https://orcid.org/0000-0002-0727-5838"
+    - family-names: "Sonntag"
+      given-names: "Daniel"
+      affiliation: "German Research Center for Artificial Intelligence (DFKI); University of Oldenburg"
+      orcid: "https://orcid.org/0000-0002-8857-8709"
+references:
+  - type: article
+    title: "AnuraSet: A dataset for benchmarking Neotropical anuran calls identification in passive acoustic monitoring"
+    authors:
+      - family-names: "Cañas"
+        given-names: "Juan Sebastián"
+      - name: "et al."
+    journal: "Scientific Data"
+    year: 2023
+    doi: "10.1038/s41597-023-02666-2"

@@ -1,0 +1,152 @@
+# Frequency-domain XAI (development study).
+#
+# Every value below that can change a result is set in this file.
+#
+# A-dev only. A-rep and the AnuraSet test split are never read: their key sets are derived from the
+# label CSV only to assert that no requested key belongs to them (devu_work.load_arep_table / assert_not_test).
+# The 437 target-free recordings are not used here.
+#
+# Settings, in one place:
+#   - 100 A-dev recordings, a fixed random subset (seed 20261121, keys sorted first), clean and + planted cue
+#     (-20 dB, the dev_band positive-control cue = U1 val_plant_m20).
+#   - K = 32 bands, linear 500 Hz from 0 to 15.5 kHz plus one last band 15.5 kHz - Nyquist; 10.0, 11.5 and
+#     14.5 kHz are band edges for every model; soft 100 Hz raised-cosine ramps (band_ops, partition of unity).
+#     H = the 12 bands with lower edge >= 10 kHz (10 kHz - Nyquist), as in dev_band.
+#   - FreqRISE: N = 500 masks, Bernoulli(0.5) per band, 250 draws + their complements (antithetic), one mask
+#     matrix for every model, recording and condition (common random numbers -> paired contrasts).
+#     Importance = Monte-Carlo Banzhaf value (mean logit with the band kept minus removed; primary, in logits) and
+#     the FreqRISE saliency sum f m / (N p) (reported). H importance = sum over the H bands.
+#   - Value = bag logit of the whole 60 s recording (frozen heads, lin pooling as U1), seeds averaged; the logit of
+#     one 5-s / 3-s window (dev_band IG window rule) is read from the same embeddings as a second granularity.
+#   - Gradient methods: one window per recording (same rule), band-gain path over the same 32 bands,
+#     baselines (a) silence and (b) the window with its H band phase-randomised (non-silent).
+#   - Positive control first: plant_m20 heads / models on cue audio must give planted - non-planted H importance
+#     > 0 with the 95 % bootstrap interval excluding 0; only methods that pass are read for full - bm10.
+experiment: dev_rev
+out_dir: freq_xai                     # outputs <runs_root>/dev_rev/freq_xai/<model>/
+species_set: anura15
+devu_config: experiments/dev_used/config.yaml   # encoder blocks, plant spec, planted species
+arep_expected_n: 409                  # held-out keys of audit.splits minus test keys (A-rep 190 + 1 + 218)
+
+# ---- recordings ---------------------------------------------------------------------------------------------
+n_recordings: 100
+subset_seed: 20261121
+conditions: [clean, cue]
+pc_level_db: -20                      # planted cue added to A-dev audio for the positive control
+min_pos: 5                            # kept species: >= 5 positives in the whole A-dev (446), as dev_band (14 sp.)
+
+# ---- bands --------------------------------------------------------------------------------------------------
+bands:
+  width_hz: 500
+  common_top_hz: 15500                # last band [15.5 kHz, Nyquist]
+  K: 32
+  must_edges_hz: [10000, 11500, 14500]
+  ramp_hz: 100                        # = band_ops.RAMP_HZ (checked)
+groups_hz:                            # importance groups (sums of bands); hi null = to Nyquist
+  H: [10000, null]
+  plant: [11500, 14500]
+  b10_11: [10000, 11000]              # occupied part of H in raw AnuraSet audio
+  low0_7: [0, 7000]
+
+# ---- FreqRISE -----------------------------------------------------------------------------------------------
+rise:
+  n_masks: 500
+  p: 0.5
+  antithetic: true
+  mask_seed: 20261121
+  chunk: 100                          # masks per stored unit (restart granularity)
+
+# ---- frozen encoders + stored U1 heads (read only) -------------------------------------------------------------
+frozen:
+  u_runs:                             # per path profile; null = not on that machine (stage refuses)
+    pegasus:                          # main runs
+      birdnet: ${audit_root}/dev_used/full/birdnet
+      perch2n: ${audit_root}/dev_used/full/perch2n
+    toaster: {birdnet: null, perch2n: null}
+    local: {birdnet: null, perch2n: null}
+  band_root:                          # dev_band runs, read only, parity of the unmasked signal
+    pegasus: ${audit_root}/dev_band
+  arms: [full, bm10, plant_m20]
+  losses: [bce, asl]                  # bce primary
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]  # 10 seeds
+  checkpoints: [best_micro, last]     # best_micro primary
+  workers: {birdnet: 30, perch2n: 1}  # BirdNET TFLite: one CPU per worker; Perch: one GPU process (dev_band lesson)
+  keep_embeddings: {birdnet: false, perch2n: float16}   # float16 copy for later rescoring of new heads only
+
+# ---- models with a score_fn (experiments/dev_rev/ft_common.py) ---------------
+# ft_common.load_handle(ckpt) (preferred; falls back to load_model) -> score_fn(float32 [B, 160000] native 5-s windows
+# at 32 kHz) -> [B, 15] instance logits (numpy, no gradients), species, framework ('jax' Perch / 'torch' CNN),
+# frontend(x) -> spectrogram and score_from_frontend(S) -> logits (differentiable), module (torch).
+# ckpt: pattern with {ft_root} (ft_roots below, per path profile), {runs_root}, {arm}, {seed}; checkpoint
+# directories of the fine-tuning runs; best_micro only (primary).
+# unit: what one score_fn row is ('window' = a 5-s native window, pooled to the recording with `pooling`;
+# 'recording' = a whole 60 s recording). Attributes on score_fn (unit, window_s, pooling, species, spec_split,
+# backend) take precedence; the driver logs which values were used.
+# rise_unit: 'recording' (bag logit, as the frozen heads) or 'window1' (the dev_band IG window only).
+# grad_seeds: seeds whose checkpoints get the gradient methods (FreqRISE always uses every seed).
+# spec_rows: the spectrogram rows of frontend(x) (mel centres, HTK scale) and their axis in one sample's array.
+# Roots of the fine-tuned models (config_ft.yaml experiment `ft`): Perch families on the Slurm cluster (A100), CNN on the GPU server. FreqRISE on
+# all 10 seeds of every family; gradient methods Perch FT seed 0, CNN seeds 0-4.
+ft_roots:
+  pegasus: ${audit_root}
+  toaster: ${audit_root}
+fn_models:
+  perch_ft_partial:
+    ckpt: "{ft_root}/ft/perch_partial/models/{arm}__bce__s{seed}/best_micro"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # all 10 seeds
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    rise_unit: window1                # 12x cheaper than the 60 s bag; the frozen Perch window1 read-out is its twin
+    grad_seeds: [0]                   # gradient methods on seed 0 only (cost, README "Compute")
+    spec_rows: {n_mels: 128, f_min: 60, f_max: 16000, row_axis: -1}   # Perch SimpleMelspec: [B, 500 frames, 128 mel]
+    batch: 64                         # = ft_common's padded score batch
+    mask_batch: 8
+    grad_backend: auto
+  perch_ft_full:
+    ckpt: "{ft_root}/ft/perch_full/models/{arm}__bce__s{seed}/best_micro"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # all 10 seeds
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    rise_unit: window1
+    grad_seeds: [0]
+    spec_rows: {n_mels: 128, f_min: 60, f_max: 16000, row_axis: -1}
+    batch: 64
+    mask_batch: 8
+    grad_backend: auto
+  cnn_scratch:
+    ckpt: "{ft_root}/ft/cnn/models/{arm}__bce__s{seed}/best_micro"
+    sr: 32000
+    arms: [full, bm10, plant_m20]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # FreqRISE on all 10 CNN seeds
+    unit: window
+    window_s: 5.0
+    pooling: lin
+    rise_unit: recording              # a small CNN can afford the 60 s bag
+    grad_seeds: [0, 1, 2, 3, 4]
+    spec_rows: {n_mels: 128, f_min: 20, f_max: 16000, row_axis: -2}   # torchaudio log-mel / 10: [B, 128 mel, frames]
+    batch: 128
+    mask_batch: 8
+    grad_backend: auto
+
+# ---- gradient methods ---------------------------------------------------------------------------------------
+grad:
+  baselines:
+    silence:  {quadrature: geometric_trapezoid, nodes: 32, t_min: 1.0e-6}
+    pr_h:     {quadrature: uniform_midpoint,    nodes: 16}
+  pr_seed_tag: freqxai_pr             # phase seed = band_ops.seed_of(tag, key, condition)
+  completeness_floor: 1.0e-3          # |f1 - f0| floor of the relative completeness error
+  perch_flax: true                    # frozen Perch: IG through the dev_band Flax trunk (ig_flax.trunk), env anat_jax
+  lrp: {eps_rel: 0.1, eps_abs: 1.0e-9}
+
+# ---- statistics ---------------------------------------------------------------------------------------------
+bootstrap: 1000
+boot_seed: 20261121
+two_level: true                       # second interval: recordings and antithetic mask pairs resampled together
+pc_arm: plant_m20
+pairs: [[full, bm10], [plant_m20, bm10], [full, plant_m20]]

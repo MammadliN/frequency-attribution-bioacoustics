@@ -1,0 +1,14 @@
+# Torch environment of the CNN trained from scratch (GPU).
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.7.1+cu128
+torchvision==0.22.1+cu128
+torchaudio==2.7.1+cu128
+timm==1.0.15
+safetensors==0.5.3
+numpy==2.1.3
+scipy==1.15.2
+pandas==2.2.3
+scikit-learn==1.6.1
+soundfile==0.13.1
+PyYAML==6.0.2
+transformers==4.56.2
